@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 BOT_TOKEN = os.environ["ORBIT_BOT_TOKEN"]
+ALLOW_UNVERIFIED = os.environ.get("ALLOW_UNVERIFIED_INIT_DATA", "0") == "1"
 DB_PATH = "tvinchic.db"
 
 app = FastAPI()
@@ -38,7 +39,19 @@ def init_db():
 init_db()
 
 
-def verify_init_data(init_data: str) -> dict:
+def verify_init_data(init_data: str, dev_user_id: str = "") -> dict:
+    if ALLOW_UNVERIFIED:
+        if init_data:
+            pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+            if "user" in pairs:
+                try:
+                    return json.loads(pairs["user"])
+                except Exception:
+                    pass
+        if dev_user_id.isdigit():
+            return {"id": int(dev_user_id), "username": f"dev_{dev_user_id}"}
+        return {"id": 1001, "username": "orbit_test"}
+
     if not init_data:
         raise HTTPException(401, "Missing initData")
     pairs = dict(parse_qsl(init_data, keep_blank_values=True))
@@ -67,8 +80,12 @@ class SwipeIn(BaseModel):
 
 
 @app.post("/api/profile")
-def save_profile(body: ProfileIn, x_init_data: str = Header(default="")):
-    user = verify_init_data(x_init_data)
+def save_profile(
+    body: ProfileIn,
+    x_init_data: str = Header(default=""),
+    x_dev_user: str = Header(default=""),
+):
+    user = verify_init_data(x_init_data, x_dev_user)
     con = sqlite3.connect(DB_PATH)
     con.execute(
         """
@@ -94,8 +111,11 @@ def save_profile(body: ProfileIn, x_init_data: str = Header(default="")):
 
 
 @app.get("/api/feed")
-def get_feed(x_init_data: str = Header(default="")):
-    user = verify_init_data(x_init_data)
+def get_feed(
+    x_init_data: str = Header(default=""),
+    x_dev_user: str = Header(default=""),
+):
+    user = verify_init_data(x_init_data, x_dev_user)
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     rows = con.execute(
@@ -112,8 +132,12 @@ def get_feed(x_init_data: str = Header(default="")):
 
 
 @app.post("/api/swipe")
-def swipe(body: SwipeIn, x_init_data: str = Header(default="")):
-    user = verify_init_data(x_init_data)
+def swipe(
+    body: SwipeIn,
+    x_init_data: str = Header(default=""),
+    x_dev_user: str = Header(default=""),
+):
+    user = verify_init_data(x_init_data, x_dev_user)
     uid = user["id"]
     con = sqlite3.connect(DB_PATH)
     con.execute(
@@ -133,8 +157,11 @@ def swipe(body: SwipeIn, x_init_data: str = Header(default="")):
 
 
 @app.get("/api/matches")
-def matches(x_init_data: str = Header(default="")):
-    user = verify_init_data(x_init_data)
+def matches(
+    x_init_data: str = Header(default=""),
+    x_dev_user: str = Header(default=""),
+):
+    user = verify_init_data(x_init_data, x_dev_user)
     uid = user["id"]
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
