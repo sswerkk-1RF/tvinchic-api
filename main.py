@@ -176,3 +176,12 @@ def matches(
     ).fetchall()
     con.close()
     return {"items": [dict(r) for r in rows]}
+@app.get("/api/debug/users")
+def debug_users():
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    users = [dict(r) for r in con.execute("SELECT * FROM users").fetchall()]
+    swipes = [dict(r) for r in con.execute("SELECT * FROM swipes").fetchall()]
+    con.close()
+    return {"users_count": len(users), "users": users, "swipes": swipes}
+    
